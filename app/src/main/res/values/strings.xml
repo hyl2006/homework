@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">作业管家</string>
+    <string name="home_title">我的作业</string>
+    <string name="add_homework">添加作业</string>
+    <string name="edit_homework">编辑作业</string>
+    <string name="title_hint">作业标题</string>
+    <string name="description_hint">作业描述</string>
+    <string name="subject_hint">科目</string>
+    <string name="deadline">截止日期</string>
+    <string name="save">保存</string>
+    <string name="delete">删除</string>
+    <string name="cancel">取消</string>
+    <string name="completed">已完成</string>
+    <string name="pending">待完成</string>
+    <string name="expired">已过期</string>
+    <string name="no_homework">暂无作业，点击右下角添加</string>
+    <string name="day_unit">天</string>
+    <string name="hour_unit">小时</string>
+    <string name="minute_unit">分钟</string>
+    <string name="second_unit">秒</string>
+    <string name="countdown_title">距离截止</string>
+    <string name="confirm_delete">确认删除这条作业吗？</string>
+    <string name="title_required">请输入作业标题</string>
+    <string name="deadline_required">请选择截止日期</string>
+</resources>

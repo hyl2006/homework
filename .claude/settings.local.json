@@ -1,0 +1,30 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(./gradlew.bat assembleDebug)",
+      "Bash(gradle --version)",
+      "Bash(curl *)",
+      "Bash(java -version)",
+      "Bash(chmod +x \"C:/Users/hyl20/Desktop/homework/gradlew\")",
+      "Bash(./gradlew assembleDebug)",
+      "Read(//c/Users/hyl20/AppData/Local/Android/Sdk/**)",
+      "Read(//c/Users/hyl20/AppData/Local/Android/**)",
+      "Read(//c/Program Files/Android/**)",
+      "Bash(C:/Program Files/Android/Android Studio/jbr/bin/java *)",
+      "Bash(export JAVA_HOME=\"C:/Program Files/Android/Android Studio/jbr\")",
+      "Bash(./gradlew assembleRelease)",
+      "Bash(export JAVA_HOME=\"/c/Program Files/Android/Android Studio/jbr\")",
+      "Bash(keytool -genkeypair -v -keystore /c/Users/hyl20/Desktop/homework/app/release.jks -alias release -keyalg RSA -keysize 2048 -validity 36500 -storepass release123 -keypass release123 -dname \"CN=Homework, OU=Homework, O=Homework, L=Beijing, ST=Beijing, C=CN\")",
+      "Bash(/c/Program Files/Android/Android Studio/jbr/bin/keytool *)",
+      "Bash(./gradlew assembleRelease --stacktrace)",
+      "Read(//c/Program Files/Java/**)",
+      "Read(//c/Program Files/Java//**)",
+      "Read(//c/Program Files/**)",
+      "Bash(where java *)",
+      "Bash(C:\\\\Program Files\\\\Android\\\\Android Studio\\\\jbr\\\\bin\\\\java *)",
+      "Bash(JAVA_HOME=\"C:\\\\Program Files\\\\Android\\\\Android Studio\\\\jbr\" ./gradlew assembleRelease)",
+      "Bash(git init *)",
+      "Bash(git add *)"
+    ]
+  }
+}
