@@ -22,8 +22,9 @@ data class DetailUiState(
     val formattedDeadline: String
         get() {
             val hw = homework ?: return ""
+            val deadline = hw.deadline ?: return "未设置"
             val sdf = SimpleDateFormat("yyyy年MM月dd日 HH:mm", Locale.CHINA)
-            return sdf.format(Date(hw.deadline))
+            return sdf.format(Date(deadline))
         }
 }
 
@@ -54,7 +55,7 @@ class DetailViewModel(
 
             if (updated.isCompleted) {
                 ReminderManager.cancelReminder(getApplication(), updated.id)
-            } else {
+            } else if (updated.deadline != null) {
                 ReminderManager.scheduleReminder(
                     getApplication(),
                     updated.id,

@@ -50,6 +50,9 @@ fun NavGraph(navController: NavHostController) {
                 },
                 onNavigateToDetail = { id ->
                     navController.navigate(Routes.detail(id))
+                },
+                onNavigateToEdit = { id ->
+                    navController.navigate(Routes.edit(id))
                 }
             )
         }
@@ -107,6 +110,9 @@ fun NavGraph(navController: NavHostController) {
                 viewModel = viewModel,
                 homeworkId = homeworkId,
                 onNavigateBack = { navController.popBackStack() },
+                onNavigateToEdit = { id ->
+                    navController.navigate(Routes.edit(id))
+                },
                 onDeleted = {
                     navController.popBackStack(Routes.HOME, false)
                 }

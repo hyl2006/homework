@@ -10,7 +10,7 @@ data class HomeworkEntity(
     val title: String,
     val description: String = "",
     val subject: String = "",
-    val deadline: Long, // epoch millis
+    val deadline: Long? = null, // epoch millis, nullable when not set
     val createdAt: Long = System.currentTimeMillis(),
     val isCompleted: Boolean = false,
     val imagePaths: String = "" // JSON array of file paths

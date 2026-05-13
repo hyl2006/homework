@@ -21,13 +21,12 @@ data class AddEditUiState(
     val title: String = "",
     val description: String = "",
     val subject: String = "",
-    val deadline: Long = 0L,
+    val deadline: Long? = null,
     val isEditing: Boolean = false,
     val editingId: Long = 0L,
     val isSaving: Boolean = false,
     val saveSuccess: Boolean = false,
     val titleError: Boolean = false,
-    val deadlineError: Boolean = false,
     val savedImagePaths: List<String> = emptyList(),
     val newImageUris: List<Uri> = emptyList()
 )
@@ -74,7 +73,11 @@ class AddEditViewModel(
     }
 
     fun updateDeadline(deadline: Long) {
-        _uiState.value = _uiState.value.copy(deadline = deadline, deadlineError = false)
+        _uiState.value = _uiState.value.copy(deadline = deadline)
+    }
+
+    fun clearDeadline() {
+        _uiState.value = _uiState.value.copy(deadline = null)
     }
 
     fun addImages(uris: List<Uri>) {
@@ -104,10 +107,6 @@ class AddEditViewModel(
 
         if (state.title.isBlank()) {
             _uiState.value = state.copy(titleError = true)
-            hasError = true
-        }
-        if (state.deadline == 0L) {
-            _uiState.value = state.copy(deadlineError = true)
             hasError = true
         }
         if (hasError) return
@@ -164,21 +163,23 @@ class AddEditViewModel(
                 repository.insert(entity)
             }
 
-            if (!state.isEditing) {
+            if (!state.isEditing && state.deadline != null) {
                 ReminderManager.scheduleReminder(
                     getApplication(),
                     id,
                     state.title.trim(),
                     state.deadline
                 )
-            } else {
+            } else if (state.isEditing) {
                 ReminderManager.cancelReminder(getApplication(), state.editingId)
-                ReminderManager.scheduleReminder(
-                    getApplication(),
-                    state.editingId,
-                    state.title.trim(),
-                    state.deadline
-                )
+                if (state.deadline != null) {
+                    ReminderManager.scheduleReminder(
+                        getApplication(),
+                        state.editingId,
+                        state.title.trim(),
+                        state.deadline
+                    )
+                }
             }
 
             _uiState.value = _uiState.value.copy(isSaving = false, saveSuccess = true)

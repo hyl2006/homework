@@ -259,75 +259,73 @@ fun AddEditScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = if (uiState.deadlineError)
-                        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f)
-                    else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
                 )
             ) {
-                OutlinedButton(
-                    onClick = {
-                        val calendar = Calendar.getInstance()
-                        if (uiState.deadline > 0) {
-                            calendar.timeInMillis = uiState.deadline
-                        }
-                        DatePickerDialog(
-                            context,
-                            { _, year, month, day ->
-                                val cal = Calendar.getInstance()
-                                if (uiState.deadline > 0) {
-                                    cal.timeInMillis = uiState.deadline
-                                }
-                                cal.set(year, month, day)
-                                TimePickerDialog(
-                                    context,
-                                    { _, hour, minute ->
-                                        cal.set(Calendar.HOUR_OF_DAY, hour)
-                                        cal.set(Calendar.MINUTE, minute)
-                                        viewModel.updateDeadline(cal.timeInMillis)
-                                    },
-                                    cal.get(Calendar.HOUR_OF_DAY),
-                                    cal.get(Calendar.MINUTE),
-                                    true
-                                ).show()
-                            },
-                            calendar.get(Calendar.YEAR),
-                            calendar.get(Calendar.MONTH),
-                            calendar.get(Calendar.DAY_OF_MONTH)
-                        ).show()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
-                    border = null
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CalendarToday,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = if (uiState.deadlineError)
-                            MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.primary
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (uiState.deadline > 0) {
-                            val sdf = SimpleDateFormat("yyyy年MM月dd日 HH:mm", Locale.CHINA)
-                            "截止日期: ${sdf.format(java.util.Date(uiState.deadline))}"
-                        } else {
-                            "选择截止日期 *"
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(
+                        onClick = {
+                            val calendar = Calendar.getInstance()
+                            if (uiState.deadline != null) {
+                                calendar.timeInMillis = uiState.deadline!!
+                            }
+                            DatePickerDialog(
+                                context,
+                                { _, year, month, day ->
+                                    val cal = Calendar.getInstance()
+                                    if (uiState.deadline != null) {
+                                        cal.timeInMillis = uiState.deadline!!
+                                    }
+                                    cal.set(year, month, day)
+                                    TimePickerDialog(
+                                        context,
+                                        { _, hour, minute ->
+                                            cal.set(Calendar.HOUR_OF_DAY, hour)
+                                            cal.set(Calendar.MINUTE, minute)
+                                            viewModel.updateDeadline(cal.timeInMillis)
+                                        },
+                                        cal.get(Calendar.HOUR_OF_DAY),
+                                        cal.get(Calendar.MINUTE),
+                                        true
+                                    ).show()
+                                },
+                                calendar.get(Calendar.YEAR),
+                                calendar.get(Calendar.MONTH),
+                                calendar.get(Calendar.DAY_OF_MONTH)
+                            ).show()
                         },
-                        color = if (uiState.deadlineError)
-                            MaterialTheme.colorScheme.error
-                        else MaterialTheme.colorScheme.onSurface
-                    )
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = null
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarToday,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = if (uiState.deadline != null) {
+                                val sdf = SimpleDateFormat("yyyy年MM月dd日 HH:mm", Locale.CHINA)
+                                "截止日期: ${sdf.format(java.util.Date(uiState.deadline!!))}"
+                            } else {
+                                "选择截止日期（可选）"
+                            },
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    if (uiState.deadline != null) {
+                        IconButton(onClick = { viewModel.clearDeadline() }) {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = "清除截止日期",
+                                modifier = Modifier.size(18.dp),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
-            }
-            if (uiState.deadlineError) {
-                Text(
-                    text = "请选择截止日期",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(start = 16.dp, top = 4.dp)
-                )
             }
 
             Spacer(modifier = Modifier.height(28.dp))

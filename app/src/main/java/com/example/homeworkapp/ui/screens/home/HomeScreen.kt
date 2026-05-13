@@ -81,10 +81,11 @@ import java.util.Locale
 fun HomeScreen(
     viewModel: HomeViewModel,
     onNavigateToAdd: () -> Unit,
-    onNavigateToDetail: (Long) -> Unit
+    onNavigateToDetail: (Long) -> Unit,
+    onNavigateToEdit: (Long) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var deleteTarget by remember { mutableStateOf<HomeworkEntity?>(null) }
+    var contextMenuTarget by remember { mutableStateOf<HomeworkEntity?>(null) }
 
     Scaffold(
         topBar = {
@@ -174,32 +175,42 @@ fun HomeScreen(
                         homework = homework,
                         onToggleComplete = { viewModel.toggleComplete(homework) },
                         onClick = { onNavigateToDetail(homework.id) },
-                        onLongClick = { deleteTarget = homework }
+                        onLongClick = { contextMenuTarget = homework }
                     )
                 }
             }
         }
     }
 
-    // Delete confirmation
-    deleteTarget?.let { homework ->
+    // Context menu (long press)
+    contextMenuTarget?.let { homework ->
         AlertDialog(
-            onDismissRequest = { deleteTarget = null },
-            title = { Text("确认删除") },
-            text = { Text("确认删除「${homework.title}」吗？") },
+            onDismissRequest = { contextMenuTarget = null },
+            title = { Text(homework.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            text = { Text("请选择操作") },
             confirmButton = {
                 TextButton(
                     onClick = {
+                        contextMenuTarget = null
                         viewModel.deleteHomework(homework)
-                        deleteTarget = null
                     }
                 ) {
                     Text("删除", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) {
-                    Text("取消")
+                Row {
+                    TextButton(onClick = { contextMenuTarget = null }) {
+                        Text("取消")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    TextButton(onClick = {
+                        val id = homework.id
+                        contextMenuTarget = null
+                        onNavigateToEdit(id)
+                    }) {
+                        Text("编辑")
+                    }
                 }
             }
         )
@@ -241,13 +252,15 @@ private fun HomeworkCard(
     onLongClick: () -> Unit
 ) {
     val dateFormat = remember { SimpleDateFormat("MM月dd日 HH:mm", Locale.CHINA) }
-    val isOverdue = homework.deadline < System.currentTimeMillis() && !homework.isCompleted
+    val hasDeadline = homework.deadline != null
+    val isOverdue = hasDeadline && homework.deadline!! < System.currentTimeMillis() && !homework.isCompleted
     val hasImages = homework.imagePaths.isNotBlank()
 
     // Status bar color
     val statusColor = when {
         homework.isCompleted -> MaterialTheme.colorScheme.outlineVariant
         isOverdue -> MaterialTheme.colorScheme.error
+        !hasDeadline -> MaterialTheme.colorScheme.tertiary
         else -> MaterialTheme.colorScheme.primary
     }
 
@@ -265,6 +278,11 @@ private fun HomeworkCard(
         isOverdue -> lerp(
             MaterialTheme.colorScheme.surface,
             MaterialTheme.colorScheme.errorContainer,
+            0.15f
+        )
+        !hasDeadline -> lerp(
+            MaterialTheme.colorScheme.surface,
+            MaterialTheme.colorScheme.tertiaryContainer,
             0.15f
         )
         else -> MaterialTheme.colorScheme.surface
@@ -360,14 +378,24 @@ private fun HomeworkCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "截止: ${dateFormat.format(Date(homework.deadline))}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontSize = 12.sp,
-                            color = if (isOverdue)
-                                MaterialTheme.colorScheme.error
-                            else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        if (hasDeadline) {
+                            Text(
+                                text = "截止: ${dateFormat.format(Date(homework.deadline!!))}",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontSize = 12.sp,
+                                color = if (isOverdue)
+                                    MaterialTheme.colorScheme.error
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            Text(
+                                text = "无截止日期",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontSize = 12.sp,
+                                color = MaterialTheme.colorScheme.tertiary,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
                         if (isOverdue) {
                             Text(
                                 text = "已过期",

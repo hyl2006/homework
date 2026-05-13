@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.TaskAlt
@@ -78,6 +79,7 @@ fun DetailScreen(
     viewModel: DetailViewModel,
     homeworkId: Long,
     onNavigateBack: () -> Unit,
+    onNavigateToEdit: (Long) -> Unit,
     onDeleted: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -115,6 +117,15 @@ fun DetailScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = {
+                        homework?.let { onNavigateToEdit(it.id) }
+                    }) {
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = "编辑",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     IconButton(onClick = { showDeleteDialog = true }) {
                         Icon(
                             Icons.Default.Delete,
@@ -145,14 +156,9 @@ fun DetailScreen(
                 .padding(16.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            // Section 0: Countdown / Completed status
+            // Section 0: Countdown / Completed status / No deadline
             AnimatedSection(visible = sectionsVisible >= 1, delay = 0) {
-                if (!hw.isCompleted) {
-                    CountdownTimer(
-                        deadlineMillis = hw.deadline,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
+                if (hw.isCompleted) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
@@ -178,6 +184,41 @@ fun DetailScreen(
                                 style = MaterialTheme.typography.headlineSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                        }
+                    }
+                } else if (hw.deadline != null) {
+                    CountdownTimer(
+                        deadlineMillis = hw.deadline,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        elevation = CardDefaults.cardElevation(0.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.AccessTime,
+                                contentDescription = null,
+                                modifier = Modifier.size(32.dp),
+                                tint = MaterialTheme.colorScheme.tertiary
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = "无截止日期",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.tertiary
                             )
                         }
                     }
