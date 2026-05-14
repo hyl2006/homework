@@ -1,6 +1,7 @@
 package com.example.homeworkapp.ui.screens.home
 
 import android.app.Application
+import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -12,14 +13,61 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 enum class FilterMode { ALL, PENDING, COMPLETED }
 
+data class SubjectGroup(
+    val name: String,
+    val items: List<HomeworkEntity>,
+    val color: Color,
+    val completedCount: Int,
+    val totalCount: Int
+)
+
 data class HomeUiState(
-    val homeworkList: List<HomeworkEntity> = emptyList(),
+    val subjectGroups: List<SubjectGroup> = emptyList(),
     val filterMode: FilterMode = FilterMode.ALL,
     val isLoading: Boolean = true
 )
+
+// 各学科轻奢配色
+private val subjectPalette = listOf(
+    Color(0xFFC9A96E), // 香槟金
+    Color(0xFFB8A5D0), // 薰衣草紫
+    Color(0xFFA0B8C4), // 雾霾蓝
+    Color(0xFFC4A89A), // 玫瑰棕
+    Color(0xFFA4C4B2), // 鼠尾草绿
+    Color(0xFFD4C0A4), // 暖麦色
+    Color(0xFFC9B8A8), // 暖沙色
+    Color(0xFFB0A8C0), // 紫罗兰灰
+    Color(0xFFA8C0B8), // 薄荷绿
+    Color(0xFFC8B4A0), // 奶茶色
+)
+
+private fun subjectColor(name: String): Color {
+    return subjectPalette[abs(name.hashCode()) % subjectPalette.size]
+}
+
+private fun groupHomework(list: List<HomeworkEntity>): List<SubjectGroup> {
+    val grouped = list.groupBy { it.subject.ifBlank { "未分类" } }
+    return grouped.map { (subject, items) ->
+        val sorted = items.sortedWith(
+            compareBy<HomeworkEntity> { it.isCompleted }
+                .thenBy { it.deadline ?: Long.MAX_VALUE }
+        )
+        SubjectGroup(
+            name = subject,
+            items = sorted,
+            color = subjectColor(subject),
+            completedCount = items.count { it.isCompleted },
+            totalCount = items.size
+        )
+    }.sortedWith(
+        compareBy<SubjectGroup> { it.name == "未分类" }
+            .thenBy { it.name }
+    )
+}
 
 class HomeViewModel(
     application: Application,
@@ -40,7 +88,7 @@ class HomeViewModel(
                     FilterMode.COMPLETED -> list.filter { it.isCompleted }
                 }
                 HomeUiState(
-                    homeworkList = filtered,
+                    subjectGroups = groupHomework(filtered),
                     filterMode = filter,
                     isLoading = false
                 )

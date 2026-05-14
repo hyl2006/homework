@@ -9,7 +9,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -29,16 +28,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -50,7 +46,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -58,7 +54,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -80,10 +75,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// 轻奢阴影色
 private val LuxuryShadow = Color(0xFF3E2723)
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
@@ -130,10 +124,7 @@ fun HomeScreen(
                     pressedElevation = 12.dp
                 )
             ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "添加作业"
-                )
+                Icon(Icons.Default.Add, contentDescription = "添加作业")
             }
         },
         containerColor = MaterialTheme.colorScheme.background
@@ -144,67 +135,53 @@ fun HomeScreen(
                 .padding(padding)
         ) {
             // 筛选标签
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                val filterChipColors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = MaterialTheme.colorScheme.primary,
-                    selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                FilterChip(
-                    selected = uiState.filterMode == FilterMode.ALL,
-                    onClick = { viewModel.setFilter(FilterMode.ALL) },
-                    label = { Text("全部") },
-                    shape = RoundedCornerShape(24.dp),
-                    border = null,
-                    colors = filterChipColors
-                )
-                FilterChip(
-                    selected = uiState.filterMode == FilterMode.PENDING,
-                    onClick = { viewModel.setFilter(FilterMode.PENDING) },
-                    label = { Text("待完成") },
-                    shape = RoundedCornerShape(24.dp),
-                    border = null,
-                    colors = filterChipColors
-                )
-                FilterChip(
-                    selected = uiState.filterMode == FilterMode.COMPLETED,
-                    onClick = { viewModel.setFilter(FilterMode.COMPLETED) },
-                    label = { Text("已完成") },
-                    shape = RoundedCornerShape(24.dp),
-                    border = null,
-                    colors = filterChipColors
-                )
-            }
+            FilterBar(
+                filterMode = uiState.filterMode,
+                onFilterChange = viewModel::setFilter
+            )
 
             // 空状态
-            if (uiState.homeworkList.isEmpty() && !uiState.isLoading) {
+            if (uiState.subjectGroups.isEmpty() && !uiState.isLoading) {
                 AnimatedEmptyState(modifier = Modifier.fillMaxSize())
             }
 
-            // 作业列表
+            // 全局动画序号
+            var globalIndex = 0
+
+            // 分组列表
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)
             ) {
-                itemsIndexed(
-                    items = uiState.homeworkList,
-                    key = { _, hw -> hw.id }
-                ) { index, homework ->
-                    AnimatedHomeworkItem(
-                        visible = true,
-                        index = index,
-                        homework = homework,
-                        onToggleComplete = { viewModel.toggleComplete(homework) },
-                        onClick = { onNavigateToDetail(homework.id) },
-                        onLongClick = { contextMenuTarget = homework }
-                    )
+                uiState.subjectGroups.forEach { group ->
+                    val headerIndex = globalIndex++
+
+                    stickyHeader(key = "header-${group.name}") {
+                        AnimatedSectionHeader(
+                            group = group,
+                            index = headerIndex
+                        )
+                    }
+
+                    item { Spacer(modifier = Modifier.height(10.dp)) }
+
+                    items(
+                        items = group.items,
+                        key = { "hw-${it.id}" }
+                    ) { homework ->
+                        val itemIndex = globalIndex++
+                        AnimatedHomeworkItem(
+                            visible = true,
+                            index = itemIndex,
+                            homework = homework,
+                            onToggleComplete = { viewModel.toggleComplete(homework) },
+                            onClick = { onNavigateToDetail(homework.id) },
+                            onLongClick = { contextMenuTarget = homework }
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+
+                    item { Spacer(modifier = Modifier.height(8.dp)) }
                 }
             }
         }
@@ -250,6 +227,169 @@ fun HomeScreen(
     }
 }
 
+// ── 筛选栏 ──
+
+@Composable
+private fun FilterBar(filterMode: FilterMode, onFilterChange: (FilterMode) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        val colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary,
+            containerColor = MaterialTheme.colorScheme.surface,
+            labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        for (mode in listOf(FilterMode.ALL, FilterMode.PENDING, FilterMode.COMPLETED)) {
+            FilterChip(
+                selected = filterMode == mode,
+                onClick = { onFilterChange(mode) },
+                label = {
+                    Text(
+                        when (mode) {
+                            FilterMode.ALL -> "全部"
+                            FilterMode.PENDING -> "待完成"
+                            FilterMode.COMPLETED -> "已完成"
+                        }
+                    )
+                },
+                shape = RoundedCornerShape(24.dp),
+                border = null,
+                colors = colors
+            )
+        }
+    }
+}
+
+// ── 分组标题（StickyHeader） ──
+
+@Composable
+private fun AnimatedSectionHeader(group: SubjectGroup, index: Int) {
+    AnimatedVisibility(
+        visible = true,
+        enter = slideInVertically(
+            initialOffsetY = { it / 4 },
+            animationSpec = tween(durationMillis = 400, delayMillis = index * 50)
+        ) + fadeIn(animationSpec = tween(durationMillis = 400, delayMillis = index * 50))
+    ) {
+        SubjectHeader(group = group)
+    }
+}
+
+@Composable
+private fun SubjectHeader(group: SubjectGroup) {
+    val progress = if (group.totalCount > 0)
+        group.completedCount.toFloat() / group.totalCount else 0f
+
+    val isAllDone = group.completedCount == group.totalCount && group.totalCount > 0
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = group.color.copy(alpha = if (isAllDone) 0.04f else 0.07f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 学科圆形标识
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                colors = listOf(
+                                    group.color.copy(alpha = 0.18f),
+                                    group.color.copy(alpha = 0.06f)
+                                )
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = group.name.take(1),
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = group.color,
+                        letterSpacing = 1.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                // 学科名 + 数量
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = group.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.5.sp,
+                        color = if (isAllDone)
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                        else MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = if (group.totalCount == 0) "空"
+                        else "${group.totalCount} 项作业",
+                        style = MaterialTheme.typography.bodySmall,
+                        letterSpacing = 1.sp,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                    )
+                }
+
+                // 进度信息
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = "${group.completedCount}/${group.totalCount}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        letterSpacing = 1.sp,
+                        color = if (isAllDone)
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                        else group.color
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "已完成",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp,
+                        letterSpacing = 1.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                    )
+                }
+            }
+
+            // 进度条
+            Spacer(modifier = Modifier.height(10.dp))
+            LinearProgressIndicator(
+                progress = { if (progress == 0f) 0f else progress.coerceIn(0.02f, 1f) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(2.dp)),
+                color = if (isAllDone)
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                else group.color,
+                trackColor = group.color.copy(alpha = 0.08f)
+            )
+        }
+    }
+}
+
+// ── 作业卡片动画包装 ──
+
 @Composable
 private fun AnimatedHomeworkItem(
     visible: Boolean,
@@ -263,8 +403,8 @@ private fun AnimatedHomeworkItem(
         visible = visible,
         enter = slideInVertically(
             initialOffsetY = { it / 3 },
-            animationSpec = tween(durationMillis = 500, delayMillis = index * 60)
-        ) + fadeIn(animationSpec = tween(durationMillis = 500, delayMillis = index * 60)),
+            animationSpec = tween(durationMillis = 450, delayMillis = index * 40)
+        ) + fadeIn(animationSpec = tween(durationMillis = 450, delayMillis = index * 40)),
         exit = slideOutVertically() + fadeOut()
     ) {
         HomeworkCard(
@@ -275,6 +415,8 @@ private fun AnimatedHomeworkItem(
         )
     }
 }
+
+// ── 作业卡片 ──
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -319,10 +461,7 @@ private fun HomeworkCard(
                 ambientColor = LuxuryShadow.copy(alpha = 0.06f),
                 spotColor = LuxuryShadow.copy(alpha = 0.08f)
             )
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick
-            ),
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = containerColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
@@ -331,7 +470,6 @@ private fun HomeworkCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 左侧装饰条
             Box(
                 modifier = Modifier
                     .width(4.dp)
@@ -339,10 +477,7 @@ private fun HomeworkCard(
                     .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(
-                                accentColor,
-                                accentColor.copy(alpha = 0.5f)
-                            )
+                            colors = listOf(accentColor, accentColor.copy(alpha = 0.5f))
                         )
                     )
             )
@@ -354,9 +489,7 @@ private fun HomeworkCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    modifier = Modifier
-                        .scale(checkboxScale)
-                        .size(42.dp),
+                    modifier = Modifier.scale(checkboxScale).size(42.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Checkbox(
@@ -453,6 +586,8 @@ private fun HomeworkCard(
     }
 }
 
+// ── 空状态 ──
+
 @Composable
 private fun AnimatedEmptyState(modifier: Modifier = Modifier) {
     val infiniteTransition = rememberInfiniteTransition()
@@ -466,10 +601,7 @@ private fun AnimatedEmptyState(modifier: Modifier = Modifier) {
         label = "float"
     )
 
-    Box(
-        modifier = modifier,
-        contentAlignment = Alignment.Center
-    ) {
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(modifier = Modifier.offset(y = (-floatAnim).dp)) {
                 Box(
