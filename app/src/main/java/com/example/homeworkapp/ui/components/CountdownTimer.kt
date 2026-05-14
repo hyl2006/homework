@@ -37,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -62,18 +64,39 @@ fun CountdownTimer(
     if (remaining <= 0) {
         Card(
             modifier = modifier,
+            shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.errorContainer
+                containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
             ),
-            shape = RoundedCornerShape(12.dp)
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
-            Text(
-                text = "已过期",
-                modifier = Modifier.padding(16.dp),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onErrorContainer,
-                fontWeight = FontWeight.Bold
-            )
+            Row(
+                modifier = Modifier.padding(20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.error.copy(alpha = 0.1f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "!",
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(
+                    text = "已过期",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 2.sp,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
         }
         return
     }
@@ -84,20 +107,18 @@ fun CountdownTimer(
     val minutes = ((totalSeconds % (60 * 60)) / 60).toInt()
     val seconds = (totalSeconds % 60).toInt()
 
-    // Dynamic urgency colors
     val urgencyColor = when {
-        totalSeconds < 3600 -> Color(0xFFE53935)       // < 1h: Red
-        totalSeconds < 86400 -> Color(0xFFFF9800)      // < 1d: Orange
-        totalSeconds < 259200 -> Color(0xFFFFB74D)     // < 3d: Light orange
-        else -> MaterialTheme.colorScheme.primary       // Normal: Blue
+        totalSeconds < 3600 -> Color(0xFFC9443A)
+        totalSeconds < 86400 -> Color(0xFFC9A96E)
+        totalSeconds < 259200 -> Color(0xFFD4B98A)
+        else -> MaterialTheme.colorScheme.primary
     }
 
-    // Pulse animation for urgent (< 1 hour)
     val infiniteTransition = rememberInfiniteTransition()
     val pulseAlpha by infiniteTransition.animateFloat(
         initialValue = 1f,
-        targetValue = 0.6f,
-        animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse),
+        targetValue = 0.65f,
+        animationSpec = infiniteRepeatable(tween(1000), RepeatMode.Reverse),
     )
 
     Column(
@@ -107,19 +128,23 @@ fun CountdownTimer(
         Text(
             text = "距离截止",
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            letterSpacing = 2.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
         )
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
         Card(
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(
-                containerColor = urgencyColor.copy(alpha = 0.1f)
+                containerColor = urgencyColor.copy(alpha = 0.06f)
             ),
-            modifier = if (totalSeconds < 3600) Modifier.alpha(pulseAlpha) else Modifier
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+            modifier = if (totalSeconds < 3600)
+                Modifier.alpha(pulseAlpha)
+            else Modifier
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 20.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -150,23 +175,36 @@ private fun AnimatedTimeBlock(value: Int, unit: String, color: Color) {
             },
             label = "time"
         ) { targetValue ->
-            Text(
-                text = targetValue.toString().padStart(2, '0'),
-                fontSize = 36.sp,
-                fontWeight = FontWeight.Bold,
-                color = color,
+            Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(color.copy(alpha = 0.08f))
-                    .padding(horizontal = 4.dp, vertical = 2.dp)
-            )
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                color.copy(alpha = 0.08f),
+                                color.copy(alpha = 0.04f)
+                            )
+                        )
+                    )
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = targetValue.toString().padStart(2, '0'),
+                    fontSize = 38.sp,
+                    fontWeight = FontWeight.Light,
+                    color = color,
+                    letterSpacing = 2.sp
+                )
+            }
         }
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = unit,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontSize = 12.sp
+            letterSpacing = 1.5.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+            fontSize = 11.sp
         )
     }
 }
@@ -176,21 +214,21 @@ private fun AnimatedSeparator(color: Color) {
     Box(
         modifier = Modifier
             .width(8.dp)
-            .height(30.dp),
+            .height(34.dp),
         contentAlignment = Alignment.Center
     ) {
         Box(
             modifier = Modifier
-                .size(4.dp)
+                .size(3.dp)
                 .clip(CircleShape)
-                .background(color.copy(alpha = 0.5f))
+                .background(color.copy(alpha = 0.35f))
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
         Box(
             modifier = Modifier
-                .size(4.dp)
+                .size(3.dp)
                 .clip(CircleShape)
-                .background(color.copy(alpha = 0.5f))
+                .background(color.copy(alpha = 0.35f))
         )
     }
 }

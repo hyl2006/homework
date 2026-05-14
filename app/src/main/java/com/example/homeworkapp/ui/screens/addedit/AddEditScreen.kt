@@ -7,15 +7,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -56,6 +53,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -63,10 +61,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import java.io.File
@@ -98,11 +98,25 @@ fun AddEditScreen(
         }
     }
 
+    val textFieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = MaterialTheme.colorScheme.primary,
+        unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
+        focusedContainerColor = MaterialTheme.colorScheme.surface,
+        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.25f),
+        cursorColor = MaterialTheme.colorScheme.primary,
+        focusedLabelColor = MaterialTheme.colorScheme.primary,
+        unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+    )
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(if (uiState.isEditing) "编辑作业" else "添加作业")
+                    Text(
+                        if (uiState.isEditing) "编辑作业" else "添加作业",
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 2.sp
+                    )
                 },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
@@ -111,18 +125,24 @@ fun AddEditScreen(
                             contentDescription = "返回"
                         )
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
             )
-        }
+        },
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
+                .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            // Title
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // 标题
             OutlinedTextField(
                 value = uiState.title,
                 onValueChange = viewModel::updateTitle,
@@ -133,16 +153,13 @@ fun AddEditScreen(
                 } else null,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                )
+                shape = RoundedCornerShape(16.dp),
+                colors = textFieldColors
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // Subject
+            // 科目
             OutlinedTextField(
                 value = uiState.subject,
                 onValueChange = viewModel::updateSubject,
@@ -150,16 +167,13 @@ fun AddEditScreen(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
                 placeholder = { Text("如：数学、语文") },
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                )
+                shape = RoundedCornerShape(16.dp),
+                colors = textFieldColors
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
-            // Description
+            // 描述
             OutlinedTextField(
                 value = uiState.description,
                 onValueChange = viewModel::updateDescription,
@@ -168,16 +182,13 @@ fun AddEditScreen(
                 minLines = 3,
                 maxLines = 5,
                 placeholder = { Text("输入作业内容") },
-                shape = RoundedCornerShape(12.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                )
+                shape = RoundedCornerShape(16.dp),
+                colors = textFieldColors
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-            // Image section
+            // 图片区域
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Default.AddAPhoto,
@@ -185,20 +196,20 @@ fun AddEditScreen(
                     modifier = Modifier.size(16.dp),
                     tint = MaterialTheme.colorScheme.primary
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "图片",
                     style = MaterialTheme.typography.labelLarge,
+                    letterSpacing = 1.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             LazyRow(
-                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
                 contentPadding = PaddingValues(vertical = 4.dp)
             ) {
-                // Saved images
                 itemsIndexed(
                     items = uiState.savedImagePaths,
                     key = { _, path -> path }
@@ -209,7 +220,6 @@ fun AddEditScreen(
                     )
                 }
 
-                // New images
                 itemsIndexed(
                     items = uiState.newImageUris,
                     key = { _, uri -> uri.toString() }
@@ -220,17 +230,19 @@ fun AddEditScreen(
                     )
                 }
 
-                // Add image button
                 val totalImages = uiState.savedImagePaths.size + uiState.newImageUris.size
                 if (totalImages < 9) {
                     item {
                         OutlinedButton(
                             onClick = { imagePickerLauncher.launch("image/*") },
-                            modifier = Modifier.size(80.dp),
-                            shape = RoundedCornerShape(12.dp),
-                            border = androidx.compose.foundation.BorderStroke(
+                            modifier = Modifier.size(84.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(
                                 1.5.dp,
-                                MaterialTheme.colorScheme.outlineVariant
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                            ),
+                            colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.2f)
                             )
                         ) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -238,13 +250,14 @@ fun AddEditScreen(
                                     Icons.Default.AddAPhoto,
                                     contentDescription = "添加图片",
                                     modifier = Modifier.size(22.dp),
-                                    tint = MaterialTheme.colorScheme.primary
+                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
                                 )
-                                Spacer(modifier = Modifier.height(2.dp))
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     "${totalImages}/9",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    letterSpacing = 1.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                                 )
                             }
                         }
@@ -252,15 +265,16 @@ fun AddEditScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            // Deadline picker
+            // 截止日期选择
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-                )
+                ),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedButton(
@@ -295,7 +309,7 @@ fun AddEditScreen(
                             ).show()
                         },
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                         border = null
                     ) {
                         Icon(
@@ -304,15 +318,18 @@ fun AddEditScreen(
                             modifier = Modifier.size(18.dp),
                             tint = MaterialTheme.colorScheme.primary
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = if (uiState.deadline != null) {
                                 val sdf = SimpleDateFormat("yyyy年MM月dd日 HH:mm", Locale.CHINA)
-                                "截止日期: ${sdf.format(java.util.Date(uiState.deadline!!))}"
+                                "截止: ${sdf.format(java.util.Date(uiState.deadline!!))}"
                             } else {
                                 "选择截止日期（可选）"
                             },
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = if (uiState.deadline != null)
+                                MaterialTheme.colorScheme.onSurface
+                            else
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                         )
                     }
                     if (uiState.deadline != null) {
@@ -321,25 +338,30 @@ fun AddEditScreen(
                                 Icons.Default.Close,
                                 contentDescription = "清除截止日期",
                                 modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                             )
                         }
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(32.dp))
 
-            // Save button
+            // 保存按钮
             Button(
                 onClick = viewModel::save,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(50.dp),
+                    .height(52.dp),
                 enabled = !uiState.isSaving,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(16.dp),
+                elevation = ButtonDefaults.buttonElevation(
+                    defaultElevation = 6.dp,
+                    pressedElevation = 10.dp
+                ),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = MaterialTheme.colorScheme.primary
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
                 )
             ) {
                 if (uiState.isSaving) {
@@ -348,22 +370,25 @@ fun AddEditScreen(
                         strokeWidth = 2.dp,
                         color = MaterialTheme.colorScheme.onPrimary
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("保存中...")
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text("保存中...", letterSpacing = 1.sp)
                 } else {
                     Icon(
                         Icons.Default.TaskAlt,
                         contentDescription = null,
                         modifier = Modifier.size(20.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         "保存",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 2.sp
                     )
                 }
             }
+
+            Spacer(modifier = Modifier.height(32.dp))
         }
     }
 }
@@ -378,11 +403,11 @@ private fun AnimatedImageThumbnail(
         enter = scaleIn(animationSpec = spring(dampingRatio = 0.5f)) + fadeIn(),
         exit = scaleOut() + fadeOut()
     ) {
-        Box(modifier = Modifier.size(80.dp)) {
+        Box(modifier = Modifier.size(84.dp)) {
             Card(
                 modifier = Modifier.fillMaxSize(),
-                shape = RoundedCornerShape(12.dp),
-                elevation = CardDefaults.cardElevation(2.dp)
+                shape = RoundedCornerShape(16.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
             ) {
                 AsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
@@ -401,7 +426,14 @@ private fun AnimatedImageThumbnail(
                     .size(22.dp)
                     .offset(x = 4.dp, y = (-4).dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.error),
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.error,
+                                MaterialTheme.colorScheme.error.copy(alpha = 0.8f)
+                            )
+                        )
+                    ),
                 colors = IconButtonDefaults.iconButtonColors(
                     containerColor = MaterialTheme.colorScheme.error,
                     contentColor = MaterialTheme.colorScheme.onError

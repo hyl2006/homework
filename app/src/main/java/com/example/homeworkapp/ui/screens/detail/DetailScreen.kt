@@ -33,8 +33,8 @@ import androidx.compose.material.icons.filled.Book
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.AlertDialog
@@ -51,6 +51,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -61,10 +62,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil.compose.AsyncImage
@@ -72,6 +77,8 @@ import coil.request.ImageRequest
 import com.example.homeworkapp.ui.components.CountdownTimer
 import org.json.JSONArray
 import java.io.File
+
+private val LuxuryShadow = Color(0xFF3E2723)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,8 +92,6 @@ fun DetailScreen(
     val uiState by viewModel.uiState.collectAsState()
     var showDeleteDialog by remember { mutableStateOf(false) }
     var fullScreenImage by remember { mutableStateOf<String?>(null) }
-
-    // Section visibility for staggered animation
     var sectionsVisible by remember { mutableStateOf(0) }
 
     LaunchedEffect(homeworkId) {
@@ -110,7 +115,13 @@ fun DetailScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(uiState.homework?.title ?: "作业详情") },
+                title = {
+                    Text(
+                        uiState.homework?.title ?: "作业详情",
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.sp
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
@@ -133,16 +144,20 @@ fun DetailScreen(
                             tint = MaterialTheme.colorScheme.error
                         )
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface
+                )
             )
-        }
+        },
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         if (uiState.isLoading) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                CircularProgressIndicator()
+                CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
             return@Scaffold
         }
@@ -153,82 +168,23 @@ fun DetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
+                .padding(horizontal = 20.dp)
                 .verticalScroll(rememberScrollState())
         ) {
-            // Section 0: Countdown / Completed status / No deadline
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // 状态卡片
             AnimatedSection(visible = sectionsVisible >= 1, delay = 0) {
-                if (hw.isCompleted) {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer
-                        ),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.TaskAlt,
-                                contentDescription = null,
-                                modifier = Modifier.size(32.dp),
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = "已完成",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
-                    }
-                } else if (hw.deadline != null) {
-                    CountdownTimer(
-                        deadlineMillis = hw.deadline,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                } else {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        elevation = CardDefaults.cardElevation(0.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                Icons.Default.AccessTime,
-                                contentDescription = null,
-                                modifier = Modifier.size(32.dp),
-                                tint = MaterialTheme.colorScheme.tertiary
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = "无截止日期",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.tertiary
-                            )
-                        }
-                    }
-                }
+                StatusCard(
+                    isCompleted = hw.isCompleted,
+                    deadline = hw.deadline
+                )
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            // Section 1: Subject
-            AnimatedSection(visible = sectionsVisible >= 1, delay = 100) {
+            // 科目
+            AnimatedSection(visible = sectionsVisible >= 1, delay = 120) {
                 if (hw.subject.isNotBlank()) {
                     DetailRow(
                         icon = Icons.Default.Book,
@@ -239,7 +195,7 @@ fun DetailScreen(
                 }
             }
 
-            // Section 2: Deadline
+            // 截止日期
             AnimatedSection(visible = sectionsVisible >= 1, delay = 200) {
                 DetailRow(
                     icon = Icons.Default.DateRange,
@@ -248,29 +204,32 @@ fun DetailScreen(
                 )
             }
 
-            // Section 3: Description
-            AnimatedSection(visible = sectionsVisible >= 1 && hw.description.isNotBlank(), delay = 300) {
+            // 描述
+            AnimatedSection(visible = sectionsVisible >= 1 && hw.description.isNotBlank(), delay = 280) {
                 if (hw.description.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
                     SectionHeader(icon = Icons.Default.Description, title = "作业描述")
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = CardDefaults.cardColors(
                             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                        )
+                        ),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                     ) {
                         Text(
                             text = hw.description,
-                            modifier = Modifier.padding(14.dp),
-                            style = MaterialTheme.typography.bodyLarge
+                            modifier = Modifier.padding(16.dp),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
                         )
                     }
                 }
             }
 
-            // Section 4: Images
+            // 图片
             val imagePaths = remember(hw.imagePaths) {
                 try {
                     if (hw.imagePaths.isBlank()) emptyList()
@@ -283,22 +242,23 @@ fun DetailScreen(
                 }
             }
 
-            AnimatedSection(visible = sectionsVisible >= 1 && imagePaths.isNotEmpty(), delay = 400) {
+            AnimatedSection(visible = sectionsVisible >= 1 && imagePaths.isNotEmpty(), delay = 360) {
                 if (imagePaths.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
                     SectionHeader(icon = Icons.Default.Image, title = "图片 (${imagePaths.size})")
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     LazyRow(
-                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
                         contentPadding = PaddingValues(vertical = 4.dp)
                     ) {
                         itemsIndexed(imagePaths) { _, path ->
                             Card(
                                 modifier = Modifier
-                                    .size(120.dp)
+                                    .size(130.dp)
+                                    .shadow(4.dp, RoundedCornerShape(16.dp))
                                     .clickable { fullScreenImage = path },
-                                shape = RoundedCornerShape(12.dp),
-                                elevation = CardDefaults.cardElevation(2.dp)
+                                shape = RoundedCornerShape(16.dp),
+                                elevation = CardDefaults.cardElevation(0.dp)
                             ) {
                                 AsyncImage(
                                     model = ImageRequest.Builder(LocalContext.current)
@@ -315,13 +275,19 @@ fun DetailScreen(
                 }
             }
 
-            // Section 5: Action button
-            AnimatedSection(visible = sectionsVisible >= 1, delay = 500) {
-                Spacer(modifier = Modifier.height(28.dp))
+            // 操作按钮
+            AnimatedSection(visible = sectionsVisible >= 1, delay = 440) {
+                Spacer(modifier = Modifier.height(32.dp))
                 Button(
                     onClick = { viewModel.toggleComplete() },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    elevation = ButtonDefaults.buttonElevation(
+                        defaultElevation = 4.dp,
+                        pressedElevation = 8.dp
+                    ),
                     colors = if (hw.isCompleted)
                         ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.secondary
@@ -334,24 +300,26 @@ fun DetailScreen(
                     Icon(
                         if (hw.isCompleted) Icons.Default.AutoAwesome else Icons.Default.TaskAlt,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(20.dp)
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        if (hw.isCompleted) "标记为未完成" else "标记为已完成"
+                        if (hw.isCompleted) "标记为未完成" else "标记为已完成",
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 1.sp
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(32.dp))
         }
     }
 
-    // Delete confirmation
+    // 删除确认
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            title = { Text("确认删除") },
+            title = { Text("确认删除", fontWeight = FontWeight.SemiBold) },
             text = { Text("确认删除这条作业吗？") },
             confirmButton = {
                 TextButton(onClick = {
@@ -369,7 +337,7 @@ fun DetailScreen(
         )
     }
 
-    // Full screen image viewer
+    // 全屏图片查看
     AnimatedVisibility(
         visible = fullScreenImage != null,
         enter = fadeIn(tween(300)),
@@ -403,7 +371,14 @@ fun DetailScreen(
                             .align(Alignment.TopEnd)
                             .padding(16.dp)
                             .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
+                            .background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.6f)
+                                    )
+                                )
+                            )
                     ) {
                         Icon(
                             Icons.Default.Close,
@@ -418,6 +393,94 @@ fun DetailScreen(
 }
 
 @Composable
+private fun StatusCard(isCompleted: Boolean, deadline: Long?) {
+    if (isCompleted) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.TaskAlt,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(
+                    text = "已完成",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 2.sp,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+        }
+    } else if (deadline != null) {
+        CountdownTimer(
+            deadlineMillis = deadline,
+            modifier = Modifier.fillMaxWidth()
+        )
+    } else {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.4f)
+            ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.tertiary.copy(alpha = 0.1f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Default.AccessTime,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        tint = MaterialTheme.colorScheme.tertiary
+                    )
+                }
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(
+                    text = "无截止日期",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 2.sp,
+                    color = MaterialTheme.colorScheme.tertiary
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun AnimatedSection(
     visible: Boolean,
     delay: Int,
@@ -426,9 +489,9 @@ private fun AnimatedSection(
     AnimatedVisibility(
         visible = visible,
         enter = slideInVertically(
-            initialOffsetY = { it / 3 },
-            animationSpec = tween(durationMillis = 400, delayMillis = delay)
-        ) + fadeIn(tween(durationMillis = 400, delayMillis = delay)),
+            initialOffsetY = { it / 4 },
+            animationSpec = tween(durationMillis = 500, delayMillis = delay)
+        ) + fadeIn(tween(durationMillis = 500, delayMillis = delay)),
         exit = slideOutVertically() + fadeOut()
     ) {
         content()
@@ -447,10 +510,11 @@ private fun SectionHeader(
             modifier = Modifier.size(16.dp),
             tint = MaterialTheme.colorScheme.primary
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = title,
             style = MaterialTheme.typography.labelLarge,
+            letterSpacing = 1.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
@@ -463,22 +527,30 @@ private fun DetailRow(
     value: String
 ) {
     Card(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
-        )
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                MaterialTheme.colorScheme.primaryContainer,
+                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
+                            )
+                        )
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -488,17 +560,20 @@ private fun DetailRow(
                     tint = MaterialTheme.colorScheme.primary
                 )
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(14.dp))
             Column {
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelSmall,
+                    letterSpacing = 1.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = value,
                     style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = 0.5.sp
                 )
             }
         }
