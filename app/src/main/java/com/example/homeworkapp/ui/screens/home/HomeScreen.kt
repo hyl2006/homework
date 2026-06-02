@@ -17,7 +17,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -29,13 +28,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Assignment
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -64,7 +64,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -143,31 +142,26 @@ fun HomeScreen(
                 onFilterChange = viewModel::setFilter
             )
 
-            // 空状态 或 分组列表（互斥渲染，避免布局冲突）
+            // 空状态 或 固定卡片列表
             if (uiState.subjectGroups.isEmpty() && !uiState.isLoading) {
                 AnimatedEmptyState(modifier = Modifier.fillMaxWidth().weight(1f))
             } else {
-                // 全局动画序号
-                var globalIndex = 0
-
-                LazyColumn(
+                // 所有卡片固定排列，统一滚动
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .clipToBounds(),
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 88.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 88.dp)
                 ) {
+                    var globalIndex = 0
+
                     uiState.subjectGroups.forEach { group ->
-                        stickyHeader(key = "header-${group.name}") {
-                            AnimatedSectionHeader(group = group)
-                        }
+                        AnimatedSectionHeader(group = group)
 
-                        item { Spacer(modifier = Modifier.height(10.dp)) }
+                        Spacer(modifier = Modifier.height(10.dp))
 
-                        items(
-                            items = group.items,
-                            key = { "hw-${it.id}" }
-                        ) { homework ->
+                        group.items.forEach { homework ->
                             val itemIndex = globalIndex++
                             AnimatedHomeworkItem(
                                 visible = true,
@@ -180,7 +174,7 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.height(10.dp))
                         }
 
-                        item { Spacer(modifier = Modifier.height(8.dp)) }
+                        Spacer(modifier = Modifier.height(8.dp))
                     }
                 }
             }
@@ -285,11 +279,11 @@ private fun SubjectHeader(group: SubjectGroup) {
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (isAllDone)
-                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
             else
                 MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = if (isAllDone) 0.dp else 2.dp)
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
@@ -304,22 +298,39 @@ private fun SubjectHeader(group: SubjectGroup) {
                         .size(42.dp)
                         .clip(CircleShape)
                         .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    group.color.copy(alpha = 0.18f),
-                                    group.color.copy(alpha = 0.06f)
+                            if (isAllDone)
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.2f),
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.06f)
+                                    )
                                 )
-                            )
+                            else
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        group.color.copy(alpha = 0.18f),
+                                        group.color.copy(alpha = 0.06f)
+                                    )
+                                )
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = group.name.take(1),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = group.color,
-                        letterSpacing = 1.sp
-                    )
+                    if (isAllDone) {
+                        Icon(
+                            Icons.Default.Check,
+                            contentDescription = "已完成",
+                            modifier = Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    } else {
+                        Text(
+                            text = group.name.take(1),
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = group.color,
+                            letterSpacing = 1.sp
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.width(14.dp))
@@ -332,17 +343,20 @@ private fun SubjectHeader(group: SubjectGroup) {
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 1.5.sp,
                         color = if (isAllDone)
-                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.4f)
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
                         else MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = if (group.totalCount == 0) "空"
+                        else if (isAllDone) "全部完成 · ${group.totalCount} 项"
                         else "${group.totalCount} 项作业",
                         style = MaterialTheme.typography.bodySmall,
                         letterSpacing = 1.sp,
                         fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                        color = if (isAllDone)
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                     )
                 }
 
@@ -354,16 +368,18 @@ private fun SubjectHeader(group: SubjectGroup) {
                         fontWeight = FontWeight.Medium,
                         letterSpacing = 1.sp,
                         color = if (isAllDone)
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
                         else group.color
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "已完成",
+                        text = if (isAllDone) "✓" else "已完成",
                         style = MaterialTheme.typography.labelSmall,
                         fontSize = 10.sp,
                         letterSpacing = 1.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                        color = if (isAllDone)
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
                     )
                 }
             }
@@ -377,9 +393,11 @@ private fun SubjectHeader(group: SubjectGroup) {
                     .height(3.dp)
                     .clip(RoundedCornerShape(2.dp)),
                 color = if (isAllDone)
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
                 else group.color,
-                trackColor = group.color.copy(alpha = 0.08f)
+                trackColor = if (isAllDone)
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                else group.color.copy(alpha = 0.08f)
             )
         }
     }
