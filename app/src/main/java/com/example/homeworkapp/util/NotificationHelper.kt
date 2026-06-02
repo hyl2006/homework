@@ -14,7 +14,12 @@ import com.example.homeworkapp.MainActivity
 
 object NotificationHelper {
 
-    fun showHomeworkReminder(context: Context, homeworkId: Long, title: String) {
+    fun showHomeworkReminder(
+        context: Context,
+        homeworkId: Long,
+        title: String,
+        remindBeforeMinutes: Int = 0
+    ) {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             putExtra("homework_id", homeworkId)
@@ -27,10 +32,26 @@ object NotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val contentText = when {
+            remindBeforeMinutes >= 1440 -> {
+                val days = remindBeforeMinutes / 1440
+                "「$title」将在 ${days} 天后截止，记得完成哦"
+            }
+            remindBeforeMinutes >= 60 -> {
+                val hours = remindBeforeMinutes / 60
+                "「$title」将在 ${hours} 小时后截止！"
+            }
+            remindBeforeMinutes > 0 -> {
+                "「$title」将在 ${remindBeforeMinutes} 分钟后截止！"
+            }
+            else -> "「$title」已到截止时间！"
+        }
+
         val notification = NotificationCompat.Builder(context, HomeworkApp.CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("作业截止提醒")
-            .setContentText("「$title」已到截止时间！")
+            .setContentTitle("📌 作业提醒")
+            .setContentText(contentText)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)

@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -140,48 +142,47 @@ fun HomeScreen(
                 onFilterChange = viewModel::setFilter
             )
 
-            // 空状态
+            // 空状态 或 分组列表（互斥渲染，避免布局冲突）
             if (uiState.subjectGroups.isEmpty() && !uiState.isLoading) {
-                AnimatedEmptyState(modifier = Modifier.fillMaxSize())
-            }
+                AnimatedEmptyState(modifier = Modifier.fillMaxWidth().weight(1f))
+            } else {
+                // 全局动画序号
+                var globalIndex = 0
 
-            // 全局动画序号
-            var globalIndex = 0
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 88.dp)
+                ) {
+                    uiState.subjectGroups.forEach { group ->
+                        val headerIndex = globalIndex++
 
-            // 分组列表
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)
-            ) {
-                uiState.subjectGroups.forEach { group ->
-                    val headerIndex = globalIndex++
+                        stickyHeader(key = "header-${group.name}") {
+                            AnimatedSectionHeader(
+                                group = group,
+                                index = headerIndex
+                            )
+                        }
 
-                    stickyHeader(key = "header-${group.name}") {
-                        AnimatedSectionHeader(
-                            group = group,
-                            index = headerIndex
-                        )
+                        item { Spacer(modifier = Modifier.height(10.dp)) }
+
+                        items(
+                            items = group.items,
+                            key = { "hw-${it.id}" }
+                        ) { homework ->
+                            val itemIndex = globalIndex++
+                            AnimatedHomeworkItem(
+                                visible = true,
+                                index = itemIndex,
+                                homework = homework,
+                                onToggleComplete = { viewModel.toggleComplete(homework) },
+                                onClick = { onNavigateToDetail(homework.id) },
+                                onLongClick = { contextMenuTarget = homework }
+                            )
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
+
+                        item { Spacer(modifier = Modifier.height(8.dp)) }
                     }
-
-                    item { Spacer(modifier = Modifier.height(10.dp)) }
-
-                    items(
-                        items = group.items,
-                        key = { "hw-${it.id}" }
-                    ) { homework ->
-                        val itemIndex = globalIndex++
-                        AnimatedHomeworkItem(
-                            visible = true,
-                            index = itemIndex,
-                            homework = homework,
-                            onToggleComplete = { viewModel.toggleComplete(homework) },
-                            onClick = { onNavigateToDetail(homework.id) },
-                            onLongClick = { contextMenuTarget = homework }
-                        )
-                        Spacer(modifier = Modifier.height(10.dp))
-                    }
-
-                    item { Spacer(modifier = Modifier.height(8.dp)) }
                 }
             }
         }
@@ -426,16 +427,55 @@ private fun HomeworkCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val dateFormat = remember { SimpleDateFormat("MM月dd日 HH:mm", Locale.CHINA) }
-    val hasDeadline = homework.deadline != null
-    val isOverdue = hasDeadline && homework.deadline!! < System.currentTimeMillis() && !homework.isCompleted
+    val now = System.currentTimeMillis()
+    val deadline = homework.deadline
+    val hasDeadline = deadline != null
+    val isOverdue = hasDeadline && deadline!! < now && !homework.isCompleted
     val hasImages = homework.imagePaths.isNotBlank()
+
+    // 截止日期格式化
+    val dateText = remember(deadline) {
+        if (deadline != null) {
+            val cal = java.util.Calendar.getInstance().apply { timeInMillis = deadline }
+            val hasTime = cal.get(java.util.Calendar.HOUR_OF_DAY) != 23 || cal.get(java.util.Calendar.MINUTE) != 59
+            val fmt = if (hasTime) SimpleDateFormat("MM月dd日 HH:mm", Locale.CHINA)
+                      else SimpleDateFormat("MM月dd日", Locale.CHINA)
+            fmt.format(Date(deadline))
+        } else ""
+    }
+
+    // 剩余时间描述
+    val remainingText = remember(deadline, now) {
+        if (deadline == null) ""
+        else {
+            val remain = deadline - now
+            if (remain <= 0) "已过期"
+            else {
+                val totalSec = remain / 1000
+                val days = (totalSec / 86400).toInt()
+                val hours = ((totalSec % 86400) / 3600).toInt()
+                when {
+                    days > 0 -> "剩余 ${days} 天"
+                    hours > 0 -> "剩余 ${hours} 小时"
+                    else -> "即将截止"
+                }
+            }
+        }
+    }
 
     val accentColor = when {
         homework.isCompleted -> MaterialTheme.colorScheme.outlineVariant
         isOverdue -> MaterialTheme.colorScheme.error
         !hasDeadline -> MaterialTheme.colorScheme.tertiary
-        else -> MaterialTheme.colorScheme.primary
+        else -> {
+            val remain = deadline!! - now
+            when {
+                remain < 3600_000 -> Color(0xFFC9443A)       // < 1h
+                remain < 86400_000 -> Color(0xFFC9A96E)      // < 1d
+                remain < 259200_000 -> Color(0xFFD4B98A)     // < 3d
+                else -> MaterialTheme.colorScheme.primary
+            }
+        }
     }
 
     var checkboxClicked by remember { mutableStateOf(false) }
@@ -467,13 +507,14 @@ private fun HomeworkCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // 左侧强调色条（高度自适应内容）
             Box(
                 modifier = Modifier
                     .width(4.dp)
-                    .height(76.dp)
+                    .fillMaxHeight()
                     .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
                     .background(
                         Brush.verticalGradient(
@@ -509,6 +550,7 @@ private fun HomeworkCard(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 Column(modifier = Modifier.weight(1f)) {
+                    // 标题行
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = homework.title,
@@ -531,6 +573,8 @@ private fun HomeworkCard(
                             )
                         }
                     }
+
+                    // 学科
                     if (homework.subject.isNotBlank()) {
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
@@ -541,44 +585,73 @@ private fun HomeworkCard(
                             letterSpacing = 1.sp
                         )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (hasDeadline) {
+
+                    // 截止时间行（更醒目）
+                    Spacer(modifier = Modifier.height(6.dp))
+                    if (hasDeadline) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            // 日期
                             Text(
-                                text = "截止: ${dateFormat.format(Date(homework.deadline!!))}",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontSize = 11.sp,
+                                text = "⏰ $dateText",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
                                 letterSpacing = 0.5.sp,
-                                color = if (isOverdue)
-                                    MaterialTheme.colorScheme.error
-                                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                color = when {
+                                    homework.isCompleted -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                                    isOverdue -> MaterialTheme.colorScheme.error
+                                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                                }
                             )
-                        } else {
+                            Spacer(modifier = Modifier.width(12.dp))
+                            // 剩余天数标签
                             Text(
-                                text = "无截止日期",
-                                style = MaterialTheme.typography.bodySmall,
-                                fontSize = 11.sp,
-                                letterSpacing = 0.5.sp,
-                                color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f),
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                        if (isOverdue && !homework.isCompleted) {
-                            Text(
-                                text = "已过期",
+                                text = remainingText,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.error,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 1.sp,
+                                color = if (isOverdue) Color.White else accentColor,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f))
+                                    .background(
+                                        if (isOverdue) MaterialTheme.colorScheme.error
+                                        else accentColor.copy(alpha = 0.12f)
+                                    )
                                     .padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
+
+                        // 提醒标识
+                        val remindMins = homework.reminderBeforeMinutes
+                        if (!homework.isCompleted && remindMins != null) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            val remindLabel = remember(remindMins) {
+                                when {
+                                    remindMins >= 1440 -> "🔔 提前${remindMins / 1440}天提醒"
+                                    remindMins >= 60 -> "🔔 提前${remindMins / 60}小时提醒"
+                                    else -> "🔔 提前${remindMins}分钟提醒"
+                                }
+                            }
+                            Text(
+                                text = remindLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontSize = 11.sp,
+                                letterSpacing = 0.5.sp,
+                                color = accentColor.copy(alpha = 0.7f)
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = "无截止日期",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontSize = 13.sp,
+                            letterSpacing = 0.5.sp,
+                            color = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.7f),
+                            fontWeight = FontWeight.Medium
+                        )
                     }
                 }
             }

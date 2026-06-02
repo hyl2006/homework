@@ -22,6 +22,7 @@ data class AddEditUiState(
     val description: String = "",
     val subject: String = "",
     val deadline: Long? = null,
+    val reminderBeforeMinutes: Int? = null, // null=不提醒, 360=6h, 1440=1d, 4320=3d, 其他正数=自定义
     val isEditing: Boolean = false,
     val editingId: Long = 0L,
     val isSaving: Boolean = false,
@@ -53,6 +54,7 @@ class AddEditViewModel(
                 description = homework.description,
                 subject = homework.subject,
                 deadline = homework.deadline,
+                reminderBeforeMinutes = homework.reminderBeforeMinutes,
                 isEditing = true,
                 editingId = homework.id,
                 savedImagePaths = paths
@@ -77,7 +79,11 @@ class AddEditViewModel(
     }
 
     fun clearDeadline() {
-        _uiState.value = _uiState.value.copy(deadline = null)
+        _uiState.value = _uiState.value.copy(deadline = null, reminderBeforeMinutes = null)
+    }
+
+    fun updateReminder(minutes: Int?) {
+        _uiState.value = _uiState.value.copy(reminderBeforeMinutes = minutes)
     }
 
     fun addImages(uris: List<Uri>) {
@@ -144,6 +150,7 @@ class AddEditViewModel(
                     description = state.description.trim(),
                     subject = state.subject.trim(),
                     deadline = state.deadline,
+                    reminderBeforeMinutes = state.reminderBeforeMinutes,
                     imagePaths = allPaths.toJson()
                 )
             } else {
@@ -152,6 +159,7 @@ class AddEditViewModel(
                     description = state.description.trim(),
                     subject = state.subject.trim(),
                     deadline = state.deadline,
+                    reminderBeforeMinutes = state.reminderBeforeMinutes,
                     imagePaths = allPaths.toJson()
                 )
             }
@@ -163,23 +171,18 @@ class AddEditViewModel(
                 repository.insert(entity)
             }
 
-            if (!state.isEditing && state.deadline != null) {
+            // 调度提醒：有截止日期 + 有提醒设置
+            val reminderMinutes = state.reminderBeforeMinutes
+            if (state.deadline != null && reminderMinutes != null) {
                 ReminderManager.scheduleReminder(
                     getApplication(),
                     id,
                     state.title.trim(),
-                    state.deadline
+                    state.deadline,
+                    reminderMinutes
                 )
-            } else if (state.isEditing) {
-                ReminderManager.cancelReminder(getApplication(), state.editingId)
-                if (state.deadline != null) {
-                    ReminderManager.scheduleReminder(
-                        getApplication(),
-                        state.editingId,
-                        state.title.trim(),
-                        state.deadline
-                    )
-                }
+            } else {
+                ReminderManager.cancelReminder(getApplication(), id)
             }
 
             _uiState.value = _uiState.value.copy(isSaving = false, saveSuccess = true)

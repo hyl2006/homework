@@ -13,6 +13,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -38,11 +39,14 @@ import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -52,12 +56,17 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,6 +91,11 @@ fun AddEditScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+
+    var showTimeChoice by remember { mutableStateOf(false) }
+    var pendingYear by remember { mutableIntStateOf(0) }
+    var pendingMonth by remember { mutableIntStateOf(0) }
+    var pendingDay by remember { mutableIntStateOf(0) }
 
     val imagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetMultipleContents()
@@ -286,22 +300,10 @@ fun AddEditScreen(
                             DatePickerDialog(
                                 context,
                                 { _, year, month, day ->
-                                    val cal = Calendar.getInstance()
-                                    if (uiState.deadline != null) {
-                                        cal.timeInMillis = uiState.deadline!!
-                                    }
-                                    cal.set(year, month, day)
-                                    TimePickerDialog(
-                                        context,
-                                        { _, hour, minute ->
-                                            cal.set(Calendar.HOUR_OF_DAY, hour)
-                                            cal.set(Calendar.MINUTE, minute)
-                                            viewModel.updateDeadline(cal.timeInMillis)
-                                        },
-                                        cal.get(Calendar.HOUR_OF_DAY),
-                                        cal.get(Calendar.MINUTE),
-                                        true
-                                    ).show()
+                                    pendingYear = year
+                                    pendingMonth = month
+                                    pendingDay = day
+                                    showTimeChoice = true
                                 },
                                 calendar.get(Calendar.YEAR),
                                 calendar.get(Calendar.MONTH),
@@ -321,7 +323,13 @@ fun AddEditScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = if (uiState.deadline != null) {
-                                val sdf = SimpleDateFormat("yyyy年MM月dd日 HH:mm", Locale.CHINA)
+                                val cal = Calendar.getInstance().apply { timeInMillis = uiState.deadline!! }
+                                val hasTime = cal.get(Calendar.HOUR_OF_DAY) != 23 || cal.get(Calendar.MINUTE) != 59
+                                val sdf = if (hasTime) {
+                                    SimpleDateFormat("yyyy年MM月dd日 HH:mm", Locale.CHINA)
+                                } else {
+                                    SimpleDateFormat("yyyy年MM月dd日", Locale.CHINA)
+                                }
                                 "截止: ${sdf.format(java.util.Date(uiState.deadline!!))}"
                             } else {
                                 "选择截止日期（可选）"
@@ -343,6 +351,63 @@ fun AddEditScreen(
                         }
                     }
                 }
+            }
+
+            // ── 提醒设置 ──
+            if (uiState.deadline != null) {
+                Spacer(modifier = Modifier.height(20.dp))
+                ReminderSelector(
+                    selectedMinutes = uiState.reminderBeforeMinutes,
+                    onSelect = viewModel::updateReminder
+                )
+            }
+
+            // 时间选择对话框
+            if (showTimeChoice) {
+                AlertDialog(
+                    onDismissRequest = {
+                        showTimeChoice = false
+                        val cal = Calendar.getInstance()
+                        cal.set(pendingYear, pendingMonth, pendingDay, 23, 59, 59)
+                        cal.set(Calendar.MILLISECOND, 0)
+                        viewModel.updateDeadline(cal.timeInMillis)
+                    },
+                    title = { Text("设置截止时间") },
+                    text = { Text("是否需要设置具体时间？") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            showTimeChoice = false
+                            val cal = Calendar.getInstance()
+                            cal.set(pendingYear, pendingMonth, pendingDay)
+                            TimePickerDialog(
+                                context,
+                                { _, hour, minute ->
+                                    cal.set(Calendar.HOUR_OF_DAY, hour)
+                                    cal.set(Calendar.MINUTE, minute)
+                                    cal.set(Calendar.SECOND, 0)
+                                    cal.set(Calendar.MILLISECOND, 0)
+                                    viewModel.updateDeadline(cal.timeInMillis)
+                                },
+                                cal.get(Calendar.HOUR_OF_DAY),
+                                cal.get(Calendar.MINUTE),
+                                true
+                            ).show()
+                        }) {
+                            Text("设置具体时间")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = {
+                            showTimeChoice = false
+                            val cal = Calendar.getInstance()
+                            cal.set(pendingYear, pendingMonth, pendingDay, 23, 59, 59)
+                            cal.set(Calendar.MILLISECOND, 0)
+                            viewModel.updateDeadline(cal.timeInMillis)
+                        }) {
+                            Text("仅日期")
+                        }
+                    }
+                )
             }
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -391,6 +456,181 @@ fun AddEditScreen(
             Spacer(modifier = Modifier.height(32.dp))
         }
     }
+}
+
+// ── 提醒预设 ──
+
+private data class ReminderPreset(val minutes: Int?, val label: String)
+
+private val reminderPresets = listOf(
+    ReminderPreset(null, "不提醒"),
+    ReminderPreset(360, "6小时前"),
+    ReminderPreset(1440, "1天前"),
+    ReminderPreset(4320, "3天前"),
+    ReminderPreset(-1, "自定义") // -1 作为自定义的标记
+)
+
+private fun reminderLabel(minutes: Int?): String {
+    if (minutes == null) return "不提醒"
+    val preset = reminderPresets.find { it.minutes == minutes }
+    if (preset != null) return preset.label
+    // 自定义值
+    return when {
+        minutes >= 1440 -> "提前${minutes / 1440}天"
+        minutes >= 60 -> "提前${minutes / 60}小时"
+        else -> "提前${minutes}分钟"
+    }
+}
+
+@Composable
+private fun ReminderSelector(
+    selectedMinutes: Int?,
+    onSelect: (Int?) -> Unit
+) {
+    var showCustomDialog by remember { mutableStateOf(false) }
+
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("🔔", fontSize = 16.sp)
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = "截止提醒",
+                style = MaterialTheme.typography.labelLarge,
+                letterSpacing = 1.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            val chipColors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                selectedLabelColor = MaterialTheme.colorScheme.primary,
+                containerColor = MaterialTheme.colorScheme.surface,
+                labelColor = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            reminderPresets.forEach { preset ->
+                val isSelected = if (preset.minutes == -1) {
+                    // 自定义选中条件：值非空且不匹配任何预设
+                    selectedMinutes != null && reminderPresets.none {
+                        it.minutes != null && it.minutes != -1 && it.minutes == selectedMinutes
+                    }
+                } else {
+                    selectedMinutes == preset.minutes
+                }
+
+                FilterChip(
+                    selected = isSelected,
+                    onClick = {
+                        if (preset.minutes == -1) {
+                            showCustomDialog = true
+                        } else {
+                            onSelect(preset.minutes)
+                        }
+                    },
+                    label = {
+                        val displayLabel = if (preset.minutes == -1 && selectedMinutes != null
+                            && reminderPresets.none { it.minutes != null && it.minutes != -1 && it.minutes == selectedMinutes }
+                        ) {
+                            reminderLabel(selectedMinutes)
+                        } else {
+                            preset.label
+                        }
+                        Text(displayLabel, fontSize = 12.sp)
+                    },
+                    shape = RoundedCornerShape(20.dp),
+                    border = null,
+                    colors = chipColors
+                )
+            }
+        }
+    }
+
+    // 自定义时间对话框
+    if (showCustomDialog) {
+        CustomReminderDialog(
+            currentMinutes = selectedMinutes,
+            onDismiss = { showCustomDialog = false },
+            onConfirm = { minutes ->
+                onSelect(minutes)
+                showCustomDialog = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun CustomReminderDialog(
+    currentMinutes: Int?,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit
+) {
+    var hoursInput by remember {
+        val h = if (currentMinutes != null && currentMinutes > 0) {
+            (currentMinutes / 60).toString()
+        } else "2"
+        mutableStateOf(h)
+    }
+    var error by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("自定义提醒时间", fontWeight = FontWeight.SemiBold) },
+        text = {
+            Column {
+                Text(
+                    "设置在截止时间前多久提醒",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = hoursInput,
+                        onValueChange = {
+                            hoursInput = it.filter { c -> c.isDigit() }
+                            error = false
+                        },
+                        label = { Text("小时数") },
+                        isError = error,
+                        supportingText = if (error) {{ Text("请输入有效数字") }} else null,
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        "小时前",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val hours = hoursInput.toIntOrNull()
+                if (hours != null && hours > 0) {
+                    onConfirm(hours * 60)
+                } else {
+                    error = true
+                }
+            }) {
+                Text("确定")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        }
+    )
 }
 
 @Composable
