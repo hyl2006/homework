@@ -1,6 +1,8 @@
 package com.example.homeworkapp.ui.screens.home
 
 import android.app.Application
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -15,8 +17,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
+@Stable
 enum class FilterMode { ALL, PENDING, COMPLETED }
 
+@Immutable
 data class SubjectGroup(
     val name: String,
     val items: List<HomeworkEntity>,
@@ -25,6 +29,7 @@ data class SubjectGroup(
     val totalCount: Int
 )
 
+@Immutable
 data class HomeUiState(
     val subjectGroups: List<SubjectGroup> = emptyList(),
     val filterMode: FilterMode = FilterMode.ALL,

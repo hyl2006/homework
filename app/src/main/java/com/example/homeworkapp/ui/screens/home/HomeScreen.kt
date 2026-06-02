@@ -17,6 +17,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -28,8 +29,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -56,6 +57,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +66,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -77,7 +80,20 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val LuxuryShadow = Color(0xFF3E2723)
+// ── 设计常量 ──
+private val CARD_RADIUS = 20.dp
+private val CHIP_RADIUS = 24.dp
+private val ICON_CIRCLE_SIZE = 42.dp
+private val FAB_RADIUS = 18.dp
+private val HEADER_RADIUS = 20.dp
+private val SIDE_STRIPE_WIDTH = 4.dp
+private val PROGRESS_HEIGHT = 3.dp
+private val LUXURY_SHADOW = Color(0xFF3E2723)
+private val LUXURY_SHADOW_AMBIENT = 0.06f
+private val LUXURY_SHADOW_SPOT = 0.08f
+private val CHECKBOX_SIZE = 42.dp
+
+// ── 主页 ──
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -120,13 +136,17 @@ fun HomeScreen(
                 onClick = onNavigateToAdd,
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(FAB_RADIUS),
                 elevation = FloatingActionButtonDefaults.elevation(
                     defaultElevation = 8.dp,
                     pressedElevation = 12.dp
                 )
             ) {
-                Icon(Icons.Default.Add, contentDescription = "添加作业")
+                Icon(
+                    Icons.Default.Add,
+                    contentDescription = "添加作业",
+                    modifier = Modifier.size(24.dp)
+                )
             }
         },
         containerColor = MaterialTheme.colorScheme.background
@@ -142,30 +162,37 @@ fun HomeScreen(
                 onFilterChange = viewModel::setFilter
             )
 
-            // 空状态 或 固定卡片列表
-            if (uiState.subjectGroups.isEmpty() && !uiState.isLoading) {
+            // 空状态 或 分组列表
+            val groups = uiState.subjectGroups
+            if (groups.isEmpty() && !uiState.isLoading) {
                 AnimatedEmptyState(modifier = Modifier.fillMaxWidth().weight(1f))
             } else {
-                // 所有卡片固定排列，统一滚动
-                Column(
+                LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
-                        .verticalScroll(rememberScrollState())
-                        .padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 88.dp)
+                        .clipToBounds(),
+                    contentPadding = PaddingValues(
+                        start = 20.dp, end = 20.dp,
+                        top = 4.dp, bottom = 88.dp
+                    )
                 ) {
-                    var globalIndex = 0
+                    groups.forEach { group ->
+                        stickyHeader(key = "header-${group.name}") {
+                            SubjectHeader(group = group)
+                        }
 
-                    uiState.subjectGroups.forEach { group ->
-                        AnimatedSectionHeader(group = group)
+                        item(key = "spacer-before-${group.name}") {
+                            Spacer(modifier = Modifier.height(10.dp))
+                        }
 
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        group.items.forEach { homework ->
-                            val itemIndex = globalIndex++
+                        items(
+                            items = group.items,
+                            key = { "hw-${it.id}" }
+                        ) { homework ->
                             AnimatedHomeworkItem(
                                 visible = true,
-                                index = itemIndex,
+                                index = 0,
                                 homework = homework,
                                 onToggleComplete = { viewModel.toggleComplete(homework) },
                                 onClick = { onNavigateToDetail(homework.id) },
@@ -174,7 +201,9 @@ fun HomeScreen(
                             Spacer(modifier = Modifier.height(10.dp))
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        item(key = "spacer-after-${group.name}") {
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
                     }
                 }
             }
@@ -251,7 +280,7 @@ private fun FilterBar(filterMode: FilterMode, onFilterChange: (FilterMode) -> Un
                         }
                     )
                 },
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(CHIP_RADIUS),
                 border = null,
                 colors = colors
             )
@@ -259,31 +288,29 @@ private fun FilterBar(filterMode: FilterMode, onFilterChange: (FilterMode) -> Un
     }
 }
 
-// ── 分组标题（StickyHeader） ──
-
-@Composable
-private fun AnimatedSectionHeader(group: SubjectGroup) {
-    // stickyHeader 内直接渲染，避免 AnimatedVisibility 干扰粘性定位
-    SubjectHeader(group = group)
-}
+// ── 分组标题 ──
 
 @Composable
 private fun SubjectHeader(group: SubjectGroup) {
-    val progress = if (group.totalCount > 0)
-        group.completedCount.toFloat() / group.totalCount else 0f
-
-    val isAllDone = group.completedCount == group.totalCount && group.totalCount > 0
+    val isAllDone = remember(group) {
+        group.completedCount == group.totalCount && group.totalCount > 0
+    }
+    val progress = remember(group) {
+        if (group.totalCount > 0) group.completedCount.toFloat() / group.totalCount else 0f
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(HEADER_RADIUS),
         colors = CardDefaults.cardColors(
             containerColor = if (isAllDone)
                 MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
             else
                 MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (isAllDone) 0.dp else 2.dp)
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = if (isAllDone) 0.dp else 2.dp
+        )
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
@@ -292,10 +319,10 @@ private fun SubjectHeader(group: SubjectGroup) {
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // 学科圆形标识
+                // 学科圆形标识 — 48dp 触摸目标
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(ICON_CIRCLE_SIZE)
                         .clip(CircleShape)
                         .background(
                             if (isAllDone)
@@ -348,9 +375,11 @@ private fun SubjectHeader(group: SubjectGroup) {
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = if (group.totalCount == 0) "空"
-                        else if (isAllDone) "全部完成 · ${group.totalCount} 项"
-                        else "${group.totalCount} 项作业",
+                        text = when {
+                            group.totalCount == 0 -> "空"
+                            isAllDone -> "全部完成 · ${group.totalCount} 项"
+                            else -> "${group.totalCount} 项作业"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         letterSpacing = 1.sp,
                         fontSize = 11.sp,
@@ -390,7 +419,7 @@ private fun SubjectHeader(group: SubjectGroup) {
                 progress = { if (progress == 0f) 0f else progress.coerceIn(0.02f, 1f) },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(3.dp)
+                    .height(PROGRESS_HEIGHT)
                     .clip(RoundedCornerShape(2.dp)),
                 color = if (isAllDone)
                     MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
@@ -441,28 +470,40 @@ private fun HomeworkCard(
     onClick: () -> Unit,
     onLongClick: () -> Unit
 ) {
-    val now = System.currentTimeMillis()
     val deadline = homework.deadline
     val hasDeadline = deadline != null
-    val isOverdue = hasDeadline && deadline!! < now && !homework.isCompleted
-    val hasImages = homework.imagePaths.isNotBlank()
+    val colorScheme = MaterialTheme.colorScheme
+
+    // 实时计算过期状态 — 每 30s 更新一次
+    var currentTime by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(30_000)
+            currentTime = System.currentTimeMillis()
+        }
+    }
+
+    val isOverdue = remember(homework.isCompleted, hasDeadline, deadline, currentTime) {
+        hasDeadline && deadline!! < currentTime && !homework.isCompleted
+    }
 
     // 截止日期格式化
     val dateText = remember(deadline) {
         if (deadline != null) {
             val cal = java.util.Calendar.getInstance().apply { timeInMillis = deadline }
-            val hasTime = cal.get(java.util.Calendar.HOUR_OF_DAY) != 23 || cal.get(java.util.Calendar.MINUTE) != 59
+            val hasTime = cal.get(java.util.Calendar.HOUR_OF_DAY) != 23
+                    || cal.get(java.util.Calendar.MINUTE) != 59
             val fmt = if (hasTime) SimpleDateFormat("MM月dd日 HH:mm", Locale.CHINA)
-                      else SimpleDateFormat("MM月dd日", Locale.CHINA)
+            else SimpleDateFormat("MM月dd日", Locale.CHINA)
             fmt.format(Date(deadline))
         } else ""
     }
 
     // 剩余时间描述
-    val remainingText = remember(deadline, now) {
+    val remainingText = remember(deadline, currentTime) {
         if (deadline == null) ""
         else {
-            val remain = deadline - now
+            val remain = deadline - currentTime
             if (remain <= 0) "已过期"
             else {
                 val totalSec = remain / 1000
@@ -477,17 +518,20 @@ private fun HomeworkCard(
         }
     }
 
-    val accentColor = when {
-        homework.isCompleted -> MaterialTheme.colorScheme.outlineVariant
-        isOverdue -> MaterialTheme.colorScheme.error
-        !hasDeadline -> MaterialTheme.colorScheme.tertiary
-        else -> {
-            val remain = deadline!! - now
-            when {
-                remain < 3600_000 -> Color(0xFFC9443A)       // < 1h
-                remain < 86400_000 -> Color(0xFFC9A96E)      // < 1d
-                remain < 259200_000 -> Color(0xFFD4B98A)     // < 3d
-                else -> MaterialTheme.colorScheme.primary
+    // 强调色
+    val accentColor = remember(homework.isCompleted, isOverdue, hasDeadline, deadline, currentTime) {
+        when {
+            homework.isCompleted -> colorScheme.outlineVariant
+            isOverdue -> colorScheme.error
+            !hasDeadline -> colorScheme.tertiary
+            else -> {
+                val remain = deadline!! - currentTime
+                when {
+                    remain < 3600_000 -> Color(0xFFC9443A)
+                    remain < 86400_000 -> Color(0xFFC9A96E)
+                    remain < 259200_000 -> Color(0xFFD4B98A)
+                    else -> colorScheme.primary
+                }
             }
         }
     }
@@ -500,10 +544,16 @@ private fun HomeworkCard(
         label = "checkbox"
     )
 
-    val containerColor = when {
-        homework.isCompleted -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-        isOverdue -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f)
-        else -> MaterialTheme.colorScheme.surface
+    val containerColor = remember(homework.isCompleted, isOverdue) {
+        when {
+            homework.isCompleted -> colorScheme.surfaceVariant.copy(alpha = 0.5f)
+            isOverdue -> colorScheme.errorContainer.copy(alpha = 0.2f)
+            else -> colorScheme.surface
+        }
+    }
+
+    val hasImages = remember(homework.imagePaths) {
+        homework.imagePaths.isNotBlank()
     }
 
     Card(
@@ -511,12 +561,12 @@ private fun HomeworkCard(
             .fillMaxWidth()
             .shadow(
                 elevation = 6.dp,
-                shape = RoundedCornerShape(20.dp),
-                ambientColor = LuxuryShadow.copy(alpha = 0.06f),
-                spotColor = LuxuryShadow.copy(alpha = 0.08f)
+                shape = RoundedCornerShape(CARD_RADIUS),
+                ambientColor = LUXURY_SHADOW.copy(alpha = LUXURY_SHADOW_AMBIENT),
+                spotColor = LUXURY_SHADOW.copy(alpha = LUXURY_SHADOW_SPOT)
             )
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(CARD_RADIUS),
         colors = CardDefaults.cardColors(containerColor = containerColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -524,12 +574,12 @@ private fun HomeworkCard(
             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 左侧强调色条（高度自适应内容）
+            // 左侧强调色条
             Box(
                 modifier = Modifier
-                    .width(4.dp)
+                    .width(SIDE_STRIPE_WIDTH)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp))
+                    .clip(RoundedCornerShape(topStart = CARD_RADIUS, bottomStart = CARD_RADIUS))
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(accentColor, accentColor.copy(alpha = 0.5f))
@@ -543,8 +593,9 @@ private fun HomeworkCard(
                     .padding(start = 12.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                // Checkbox — 48dp 触摸目标
                 Box(
-                    modifier = Modifier.scale(checkboxScale).size(42.dp),
+                    modifier = Modifier.scale(checkboxScale).size(CHECKBOX_SIZE),
                     contentAlignment = Alignment.Center
                 ) {
                     Checkbox(
@@ -581,7 +632,7 @@ private fun HomeworkCard(
                             Spacer(modifier = Modifier.width(4.dp))
                             Icon(
                                 Icons.Default.Image,
-                                contentDescription = null,
+                                contentDescription = "含图片附件",
                                 modifier = Modifier.size(14.dp),
                                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
                             )
@@ -600,13 +651,12 @@ private fun HomeworkCard(
                         )
                     }
 
-                    // 截止时间行（更醒目）
+                    // 截止时间行
                     Spacer(modifier = Modifier.height(6.dp))
                     if (hasDeadline) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // 日期
                             Text(
                                 text = "⏰ $dateText",
                                 style = MaterialTheme.typography.bodyMedium,

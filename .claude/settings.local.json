@@ -59,7 +59,10 @@
       "Bash(npm install *)",
       "Bash(node generate-icon.js)",
       "Bash(xxd \"C:\\\\Users\\\\hyl20\\\\Desktop\\\\homework\\\\assets\\\\icon-1024.png\")",
-      "Bash(node -e ' *)"
+      "Bash(node -e ' *)",
+      "WebFetch(domain:skills.sh)",
+      "Bash(SKILLS_CLONE_TIMEOUT_MS=600000 npx skills *)",
+      "Skill(android-jetpack-compose)"
     ]
   }
 }
