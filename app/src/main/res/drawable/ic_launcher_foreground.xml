@@ -2,10 +2,21 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24"
-    android:tint="#FFFFFF">
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- White circle centered in 108dp canvas -->
+    <!-- cx=54, cy=54, r=42 (fits within 72dp safe zone) -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M4,6H2v14c0,1.1 0.9,2 2,2h14v-2H4V6zM20,2H8C6.9,2 6,2.9 6,4v12c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V4C22,2.9 21.1,2 20,2zM20,16H8V4h12V16zM10,9h8v2h-8V9zM10,12h4v2h-4V12zM10,6h8v2h-8V6z"/>
+        android:pathData="M54,12 C77.196,12 96,30.804 96,54 C96,77.196 77.196,96 54,96 C30.804,96 12,77.196 12,54 C12,30.804 30.804,12 54,12 Z"
+        android:fillColor="#FFFFFF" />
+
+    <!-- Blue checkmark inside the white circle -->
+    <path
+        android:pathData="M34,54 L44,64 L72,38"
+        android:strokeWidth="6.5"
+        android:strokeColor="#1E5AC4"
+        android:fillColor="@android:color/transparent"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

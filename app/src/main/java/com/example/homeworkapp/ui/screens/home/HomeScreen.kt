@@ -64,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -150,17 +151,15 @@ fun HomeScreen(
                 var globalIndex = 0
 
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .clipToBounds(),
                     contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 88.dp)
                 ) {
                     uiState.subjectGroups.forEach { group ->
-                        val headerIndex = globalIndex++
-
                         stickyHeader(key = "header-${group.name}") {
-                            AnimatedSectionHeader(
-                                group = group,
-                                index = headerIndex
-                            )
+                            AnimatedSectionHeader(group = group)
                         }
 
                         item { Spacer(modifier = Modifier.height(10.dp)) }
@@ -235,6 +234,7 @@ private fun FilterBar(filterMode: FilterMode, onFilterChange: (FilterMode) -> Un
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -268,16 +268,9 @@ private fun FilterBar(filterMode: FilterMode, onFilterChange: (FilterMode) -> Un
 // ── 分组标题（StickyHeader） ──
 
 @Composable
-private fun AnimatedSectionHeader(group: SubjectGroup, index: Int) {
-    AnimatedVisibility(
-        visible = true,
-        enter = slideInVertically(
-            initialOffsetY = { it / 4 },
-            animationSpec = tween(durationMillis = 400, delayMillis = index * 50)
-        ) + fadeIn(animationSpec = tween(durationMillis = 400, delayMillis = index * 50))
-    ) {
-        SubjectHeader(group = group)
-    }
+private fun AnimatedSectionHeader(group: SubjectGroup) {
+    // stickyHeader 内直接渲染，避免 AnimatedVisibility 干扰粘性定位
+    SubjectHeader(group = group)
 }
 
 @Composable
@@ -291,9 +284,12 @@ private fun SubjectHeader(group: SubjectGroup) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = group.color.copy(alpha = if (isAllDone) 0.04f else 0.07f)
+            containerColor = if (isAllDone)
+                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+            else
+                MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
