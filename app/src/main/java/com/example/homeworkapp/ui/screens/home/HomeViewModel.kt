@@ -33,7 +33,14 @@ data class SubjectGroup(
 data class HomeUiState(
     val subjectGroups: List<SubjectGroup> = emptyList(),
     val filterMode: FilterMode = FilterMode.ALL,
-    val isLoading: Boolean = true
+    val isLoading: Boolean = true,
+    val totalCount: Int = 0,
+    val pendingCount: Int = 0,
+    val completedCount: Int = 0,
+    val dueTodayCount: Int = 0,
+    val overdueCount: Int = 0,
+    val completionRate: Float = 0f,
+    val urgentItems: List<HomeworkEntity> = emptyList()
 )
 
 // 各学科轻奢配色
@@ -74,6 +81,70 @@ private fun groupHomework(list: List<HomeworkEntity>): List<SubjectGroup> {
     )
 }
 
+private fun applyFilter(list: List<HomeworkEntity>, filter: FilterMode): List<HomeworkEntity> {
+    return when (filter) {
+        FilterMode.ALL -> list
+        FilterMode.PENDING -> list.filter { !it.isCompleted }
+        FilterMode.COMPLETED -> list.filter { it.isCompleted }
+    }
+}
+
+private fun startOfToday(now: Long): Long {
+    val calendar = java.util.Calendar.getInstance().apply {
+        timeInMillis = now
+        set(java.util.Calendar.HOUR_OF_DAY, 0)
+        set(java.util.Calendar.MINUTE, 0)
+        set(java.util.Calendar.SECOND, 0)
+        set(java.util.Calendar.MILLISECOND, 0)
+    }
+    return calendar.timeInMillis
+}
+
+private fun buildHomeUiState(
+    allHomework: List<HomeworkEntity>,
+    filter: FilterMode
+): HomeUiState {
+    val now = System.currentTimeMillis()
+    val todayStart = startOfToday(now)
+    val tomorrowStart = todayStart + 24L * 60 * 60 * 1000
+    val pendingItems = allHomework.filter { !it.isCompleted }
+    val overdueCount = pendingItems.count { deadline ->
+        deadline.deadline?.let { it < now } == true
+    }
+    val dueTodayCount = pendingItems.count { homework ->
+        homework.deadline?.let { it in todayStart until tomorrowStart } == true
+    }
+    val urgentItems = pendingItems
+        .filter { it.deadline != null }
+        .sortedWith(
+            compareBy<HomeworkEntity> {
+                val deadline = it.deadline ?: Long.MAX_VALUE
+                when {
+                    deadline < now -> 0
+                    deadline < tomorrowStart -> 1
+                    else -> 2
+                }
+            }.thenBy { it.deadline ?: Long.MAX_VALUE }
+        )
+        .take(4)
+    val filteredItems = applyFilter(allHomework, filter)
+    val completedCount = allHomework.count { it.isCompleted }
+    val totalCount = allHomework.size
+
+    return HomeUiState(
+        subjectGroups = groupHomework(filteredItems),
+        filterMode = filter,
+        isLoading = false,
+        totalCount = totalCount,
+        pendingCount = pendingItems.size,
+        completedCount = completedCount,
+        dueTodayCount = dueTodayCount,
+        overdueCount = overdueCount,
+        completionRate = if (totalCount == 0) 0f else completedCount.toFloat() / totalCount,
+        urgentItems = urgentItems
+    )
+}
+
 class HomeViewModel(
     application: Application,
     private val repository: HomeworkRepository
@@ -87,16 +158,7 @@ class HomeViewModel(
     init {
         viewModelScope.launch {
             _filterMode.combine(repository.allHomework) { filter, list ->
-                val filtered = when (filter) {
-                    FilterMode.ALL -> list
-                    FilterMode.PENDING -> list.filter { !it.isCompleted }
-                    FilterMode.COMPLETED -> list.filter { it.isCompleted }
-                }
-                HomeUiState(
-                    subjectGroups = groupHomework(filtered),
-                    filterMode = filter,
-                    isLoading = false
-                )
+                buildHomeUiState(list, filter)
             }.collect { state ->
                 _uiState.value = state
             }

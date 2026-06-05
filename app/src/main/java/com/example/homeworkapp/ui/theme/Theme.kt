@@ -99,6 +99,15 @@ private val DarkLuxuryScheme = darkColorScheme(
     surfaceTint = Color(0xFFD4B98A).copy(alpha = 0.08f)
 )
 
+val AppScreenHorizontalPadding = 20.dp
+val AppSectionSpacing = 20.dp
+val AppCardCornerRadius = 22.dp
+val AppInnerCornerRadius = 16.dp
+val AppHeroCornerRadius = 28.dp
+val AppPrimaryButtonHeight = 54.dp
+val AppSurfaceTintStrong = ChampagneGold.copy(alpha = 0.14f)
+val AppSurfaceTintSoft = ChampagneGold.copy(alpha = 0.07f)
+
 val LuxuryTypography = androidx.compose.material3.Typography(
     displayLarge = TextStyle(
         fontFamily = FontFamily.Default,
